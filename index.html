@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Datasheet Finder — Multi-Engine Technical Document Search</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-enter { animation: toastSlide 0.22s ease-out; }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-150">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="file-search" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">Datasheet Finder</h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">Manufacturer &amp; part-number PDF locator</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 sm:gap-2" aria-label="Main navigation">
+        <button data-tab="search" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="search" class="w-4 h-4"></i>
+          <span>Search</span>
+        </button>
+        <button data-tab="batch" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="list" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Batch BOM</span>
+          <span class="sm:hidden">Batch</span>
+        </button>
+        <button data-tab="saved" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap">
+          <i data-lucide="bookmark" class="w-4 h-4"></i>
+          <span>Saved</span>
+          <span id="savedBadge" class="ml-0.5 px-1.5 py-0.5 text-[10px] rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-300 font-semibold">0</span>
+        </button>
+        <button id="themeToggle" title="Toggle light/dark mode" aria-label="Toggle light/dark mode" class="ml-1 p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- TAB 1: SINGLE SEARCH -->
+    <section id="tab-search" class="tab-panel fade-in space-y-6">
+
+      <!-- Search Card -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Locate a device datasheet</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Enter a manufacturer and search word (part number, model, or keyword) to generate direct PDF &amp; distributor links.</p>
+          </div>
+          <button id="clearFormBtn" class="self-start sm:self-auto text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            Reset
+          </button>
+        </div>
+
+        <form id="searchForm" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <!-- Manufacturer -->
+            <div class="md:col-span-5 relative">
+              <label for="manufacturerInput" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 mb-1.5">
+                Manufacturer
+              </label>
+              <div class="relative">
+                <i data-lucide="building-2" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  id="manufacturerInput"
+                  type="text"
+                  list="manufacturerList"
+                  autocomplete="off"
+                  placeholder="e.g. Texas Instruments, STMicroelectronics..."
+                  class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow"
+                />
+                <datalist id="manufacturerList"></datalist>
+              </div>
+              <p id="detectedDomainHint" class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 min-h-[1rem]"></p>
+            </div>
+
+            <!-- Search Word / Part Number -->
+            <div class="md:col-span-7">
+              <label for="keywordInput" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400 mb-1.5">
+                Search word / Part number
+              </label>
+              <div class="relative">
+                <i data-lucide="cpu" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input
+                  id="keywordInput"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="e.g. LM358, STM32F407VG, ESP32-WROOM-32, BME280..."
+                  class="w-full pl-9 pr-24 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow"
+                />
+                <button
+                  type="submit"
+                  class="absolute right-1.5 top-1/2 -translate-y-1/2 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
+                >
+                  <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                  Find
+                </button>
+              </div>
+              <div class="mt-1.5 flex items-center justify-between gap-2">
+                <button type="button" id="toggleCustomDomain" class="text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1">
+                  <i data-lucide="globe" class="w-3 h-3"></i>
+                  <span>Optional: set official website domain</span>
+                </button>
+                <span class="text-[11px] text-slate-400">Press Enter to launch</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Optional Custom Domain -->
+          <div id="customDomainRow" class="hidden pt-1">
+            <div class="max-w-md">
+              <label for="customDomainInput" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                Official manufacturer domain (for <span class="mono">site:</span> targeting)
+              </label>
+              <input
+                id="customDomainInput"
+                type="text"
+                placeholder="e.g. ti.com, st.com, microchip.com"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <!-- Document Type Pills -->
+          <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mr-1">Doc Type:</span>
+              <div id="docTypePills" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- Precision Toggles -->
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+              <input id="optPdfOnly" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>PDF files only (<span class="mono text-xs text-slate-500 dark:text-slate-400">filetype:pdf</span>)</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+              <input id="optExactPhrase" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Exact part match (<span class="mono text-xs text-slate-500 dark:text-slate-400">"..."</span>)</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+              <input id="optIncludeRev" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Bias latest revision</span>
+            </label>
+          </div>
+        </form>
+
+        <!-- Quick Presets -->
+        <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">Try an example:</span>
+          <div id="presetChips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Live Query Preview & Primary Actions -->
+      <div class="bg-slate-900 dark:bg-slate-900 text-slate-100 rounded-2xl border border-slate-800 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1.5">
+              <i data-lucide="terminal" class="w-3.5 h-3.5 text-blue-400"></i>
+              Constructed Search Query
+            </div>
+            <div id="queryPreview" class="mono text-xs sm:text-sm text-emerald-300 break-words bg-slate-950/70 rounded-lg px-3 py-2 border border-slate-800"></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button id="copyQueryBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium flex items-center gap-1.5 transition-colors border border-slate-700">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              Copy Query
+            </button>
+            <button id="bookmarkCurrentBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium flex items-center gap-1.5 transition-colors border border-slate-700">
+              <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+              Save Search
+            </button>
+            <button id="copyAllLinksBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium flex items-center gap-1.5 transition-colors border border-slate-700">
+              <i data-lucide="link" class="w-3.5 h-3.5"></i>
+              Copy All URLs
+            </button>
+            <a id="primaryLaunchLink" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-colors shadow">
+              <i data-lucide="external-link" class="w-4 h-4"></i>
+              Open Google PDF Search
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results / Search Destinations Grid -->
+      <div class="space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              Search Engines &amp; Datasheet Repositories
+              <span id="activeTargetLabel" class="text-xs font-normal text-slate-500 dark:text-slate-400"></span>
+            </h3>
+          </div>
+          <span class="text-xs text-slate-500 dark:text-slate-400">Click any source to open live results in a new tab</span>
+        </div>
+
+        <div id="engineGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+      </div>
+
+      <!-- Quick Tip Box -->
+      <div class="rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/30 p-4 flex items-start gap-3">
+        <i data-lucide="lightbulb" class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5"></i>
+        <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+          <span class="font-semibold">Tip for hard-to-find parts:</span> If an exact part number returns no PDFs, turn off <span class="font-medium">Exact part match</span> or drop trailing package/tape-and-reel suffixes (for example, search <span class="mono text-xs">LM358</span> instead of <span class="mono text-xs">LM358DR2G</span>). Once you find the real PDF URL, save it under the <span class="font-medium">Saved</span> tab.
+        </p>
+      </div>
+    </section>
+
+    <!-- TAB 2: BATCH BOM LOOKUP -->
+    <section id="tab-batch" class="tab-panel hidden fade-in space-y-5">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Batch BOM Datasheet Lookup</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Paste one device per line as <span class="mono text-xs">Manufacturer, Part Number</span> (or just a part number) to generate search links for every row.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="loadSampleBomBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              Load Sample BOM
+            </button>
+            <button id="exportBomCsvBtn" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-medium flex items-center gap-1.5 hover:opacity-90 transition-opacity">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="batchInput"
+          rows="6"
+          placeholder="Texas Instruments, LM358&#10;STMicroelectronics, STM32F407VG&#10;Espressif Systems, ESP32-WROOM-32&#10;Bosch Sensortec, BME280"
+          class="w-full p-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs sm:text-sm mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+        ></textarea>
+
+        <div class="flex items-center justify-between gap-2">
+          <span id="batchCountLabel" class="text-xs text-slate-500 dark:text-slate-400">0 devices detected</span>
+          <button id="clearBatchBtn" class="text-xs text-slate-500 hover:text-red-600 dark:hover:text-red-400 transition-colors">Clear list</button>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <th class="py-3 px-4 font-semibold">#</th>
+                <th class="py-3 px-4 font-semibold">Manufacturer</th>
+                <th class="py-3 px-4 font-semibold">Search Word / Part</th>
+                <th class="py-3 px-4 font-semibold text-right">Quick Links</th>
+              </tr>
+            </thead>
+            <tbody id="batchTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SAVED & RECENT -->
+    <section id="tab-saved" class="tab-panel hidden fade-in space-y-6">
+
+      <!-- Bookmarks -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <i data-lucide="star" class="w-4 h-4 text-amber-500"></i>
+              Saved Datasheets &amp; Bookmarks
+            </h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Bookmark parts you look up often and attach the direct PDF URL once you locate it.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="exportBookmarksJsonBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Export JSON
+            </button>
+            <button id="exportBookmarksCsvBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        <div id="bookmarksList" class="space-y-3"></div>
+      </div>
+
+      <!-- Recent History -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="history" class="w-4 h-4 text-slate-400"></i>
+            Recent Searches
+          </h3>
+          <button id="clearHistoryBtn" class="text-xs font-medium text-slate-500 hover:text-red-600 dark:hover:text-red-400 transition-colors">
+            Clear history
+          </button>
+        </div>
+        <div id="historyList" class="space-y-2"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Edit Bookmark Modal -->
+  <div id="bookmarkModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl w-full max-w-md p-5 space-y-4 fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold">Edit Saved Datasheet</h3>
+        <button id="closeModalBtn" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Device</label>
+          <p id="modalDeviceTitle" class="text-sm font-semibold text-slate-900 dark:text-white"></p>
+        </div>
+        <div>
+          <label for="modalPdfUrl" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Direct PDF / Datasheet URL (optional)</label>
+          <input id="modalPdfUrl" type="url" placeholder="https://www.ti.com/lit/ds/symlink/lm358.pdf" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label for="modalNote" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Notes</label>
+          <textarea id="modalNote" rows="2" placeholder="e.g. Rev AA, DIP-8 pinout on page 4" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancelModalBtn" class="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+        <button id="saveModalBtn" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <footer class="border-t border-slate-200 dark:border-slate-800 py-4 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+    Builds targeted search queries &amp; opens official manufacturer, distributor, and archive links directly in your browser.
+  </footer>
+
+  <script>
+    // --- Reference Manufacturers -> Official Domains ---
+    const MANUFACTURERS = [
+      { name: 'Texas Instruments', domain: 'ti.com', aliases: ['ti'] },
+      { name: 'STMicroelectronics', domain: 'st.com', aliases: ['st', 'stm'] },
+      { name: 'Analog Devices', domain: 'analog.com', aliases: ['adi', 'maxim'] },
+      { name: 'Microchip Technology', domain: 'microchip.com', aliases: ['microchip', 'atmel'] },
+      { name: 'NXP Semiconductors', domain: 'nxp.com', aliases: ['nxp', 'freescale'] },
+      { name: 'Infineon Technologies', domain: 'infineon.com', aliases: ['infineon', 'cypress'] },
+      { name: 'onsemi', domain: 'onsemi.com', aliases: ['on semiconductor', 'fairchild'] },
+      { name: 'Espressif Systems', domain: 'espressif.com', aliases: ['espressif', 'esp'] },
+      { name: 'Nordic Semiconductor', domain: 'nordicsemi.com', aliases: ['nordic', 'nrf'] },
+      { name: 'Bosch Sensortec', domain: 'bosch-sensortec.com', aliases: ['bosch'] },
+      { name: 'Renesas Electronics', domain: 'renesas.com', aliases: ['renesas'] },
+      { name: 'Siemens', domain: 'siemens.com', aliases: ['siemens'] },
+      { name: 'Schneider Electric', domain: 'se.com', aliases: ['schneider'] },
+      { name: 'ABB', domain: 'abb.com', aliases: ['abb'] },
+      { name: 'Omron', domain: 'omron.com', aliases: ['omron'] },
+      { name: 'Honeywell', domain: 'honeywell.com', aliases: ['honeywell'] },
+      { name: 'Broadcom', domain: 'broadcom.com', aliases: ['broadcom'] },
+      { name: 'Qualcomm', domain: 'qualcomm.com', aliases: ['qualcomm'] },
+      { name: 'Intel', domain: 'intel.com', aliases: ['intel'] },
+      { name: 'AMD', domain: 'amd.com', aliases: ['amd', 'xilinx'] },
+      { name: 'Vishay', domain: 'vishay.com', aliases: ['vishay'] },
+      { name: 'TDK', domain: 'tdk.com', aliases: ['tdk', 'invensense'] },
+      { name: 'Murata', domain: 'murata.com', aliases: ['murata'] },
+      { name: 'Panasonic', domain: 'panasonic.com', aliases: ['panasonic'] },
+      { name: 'Samsung Semiconductor', domain: 'semiconductor.samsung.com', aliases: ['samsung'] },
+      { name: 'Diodes Incorporated', domain: 'diodes.com', aliases: ['diodes'] },
+      { name: 'ROHM Semiconductor', domain: 'rohm.com', aliases: ['rohm'] },
+      { name: 'Mean Well', domain: 'meanwell.com', aliases: ['meanwell', 'mean well'] },
+    ];
+
+    const DOC_TYPES = [
+      { id: 'datasheet', label: 'Datasheet', queryTerm: 'datasheet' },
+      { id: 'ref_manual', label: 'Reference Manual', queryTerm: '"reference manual"' },
+      { id: 'app_note', label: 'App Note', queryTerm: '"application note"' },
+      { id: 'pinout', label: 'Schematic / Pinout', queryTerm: '(schematic OR pinout)' },
+      { id: 'user_manual', label: 'User Manual', queryTerm: '"user manual"' },
+      { id: 'errata', label: 'Errata', queryTerm: 'errata' },
+      { id: 'msds', label: 'Safety / MSDS', queryTerm: '(MSDS OR SDS OR safety)' },
+      { id: 'any', label: 'Any Doc', queryTerm: '' },
+    ];
+
+    const PRESETS = [
+      { mfg: 'Texas Instruments', kw: 'LM358' },
+      { mfg: 'STMicroelectronics', kw: 'STM32F407VG' },
+      { mfg: 'Espressif Systems', kw: 'ESP32-WROOM-32' },
+      { mfg: 'Microchip Technology', kw: 'ATmega328P' },
+      { mfg: 'Bosch Sensortec', kw: 'BME280' },
+      { mfg: 'Siemens', kw: 'S7-1200' },
+    ];
+
+    const STORAGE_KEY = 'datasheet_finder_state_v1';
+
+    // --- State ---
+    const state = {
+      activeTab: 'search',
+      manufacturer: 'Texas Instruments',
+      keyword: 'LM358',
+      customDomain: '',
+      docType: 'datasheet',
+      pdfOnly: true,
+      exactPhrase: true,
+      includeRev: false,
+      theme: 'light',
+      bookmarks: [],
+      history: [],
+      editingBookmarkId: null,
+    };
+
+    // --- Safe Storage ---
+    function loadPersisted() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          if (Array.isArray(parsed.bookmarks)) state.bookmarks = parsed.bookmarks;
+          if (Array.isArray(parsed.history)) state.history = parsed.history;
+          if (parsed.theme === 'dark' || parsed.theme === 'light') state.theme = parsed.theme;
+        }
+      } catch (e) {
+        // Ignore storage errors in restricted contexts
+      }
+    }
+
+    function savePersisted() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          bookmarks: state.bookmarks,
+          history: state.history,
+          theme: state.theme,
+        }));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    // --- Helpers ---
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function cleanDomain(raw) {
+      if (!raw) return '';
+      return raw.trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/^www\./i, '')
+        .split('/')[0]
+        .toLowerCase();
+    }
+
+    function detectManufacturerDomain(mfgName) {
+      const q = (mfgName || '').trim().toLowerCase();
+      if (!q) return null;
+      const exact = MANUFACTURERS.find(m => m.name.toLowerCase() === q || m.aliases.includes(q));
+      if (exact) return exact;
+      const partial = MANUFACTURERS.find(m => m.name.toLowerCase().includes(q) || q.includes(m.name.toLowerCase()));
+      return partial || null;
+    }
+
+    function getActiveDomain() {
+      const custom = cleanDomain(state.customDomain);
+      if (custom) return custom;
+      const match = detectManufacturerDomain(state.manufacturer);
+      return match ? match.domain : '';
+    }
+
+    function getDocTypeTerm() {
+      const dt = DOC_TYPES.find(d => d.id === state.docType);
+      return dt ? dt.queryTerm : 'datasheet';
+    }
+
+    function buildQuery({ mfg, kw, docTypeTerm, pdfOnly, exactPhrase, includeRev, siteDomain }) {
+      const parts = [];
+      const cleanMfg = (mfg || '').trim();
+      const cleanKw = (kw || '').trim();
+
+      if (siteDomain) parts.push(`site:${siteDomain}`);
+      if (cleanMfg && !siteDomain) parts.push(cleanMfg.includes(' ') ? `"${cleanMfg}"` : cleanMfg);
+      if (cleanKw) parts.push(exactPhrase && !cleanKw.startsWith('"') ? `"${cleanKw}"` : cleanKw);
+      if (docTypeTerm) parts.push(docTypeTerm);
+      if (includeRev) parts.push('(revision OR rev OR updated)');
+      if (pdfOnly) parts.push('filetype:pdf');
+
+      return parts.join(' ').trim();
+    }
+
+    function buildEngines() {
+      const mfg = state.manufacturer.trim();
+      const kw = state.keyword.trim();
+      const combinedPlain = [mfg, kw].filter(Boolean).join(' ').trim();
+      const docTypeTerm = getDocTypeTerm();
+      const activeDomain = getActiveDomain();
+
+      const googleGeneralQuery = buildQuery({
+        mfg, kw, docTypeTerm,
+        pdfOnly: state.pdfOnly,
+        exactPhrase: state.exactPhrase,
+        includeRev: state.includeRev,
+        siteDomain: '',
+      });
+
+      const engines = [];
+
+      // 1. Google General PDF Search
+      engines.push({
+        id: 'google',
+        name: 'Google Web Search',
+        badge: state.pdfOnly ? 'PDF Direct' : 'Web',
+        badgeClass: 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300',
+        icon: 'search',
+        description: state.pdfOnly ? 'Targets direct PDF datasheet files across the whole web.' : 'Broad Google search for product pages and documentation.',
+        url: `https://www.google.com/search?q=${encodeURIComponent(googleGeneralQuery)}`,
+        queryNote: googleGeneralQuery || 'Enter a device to search',
+      });
+
+      // 2. Official Manufacturer Site (if known or set)
+      if (activeDomain) {
+        const officialQuery = buildQuery({
+          mfg: '', kw, docTypeTerm,
+          pdfOnly: state.pdfOnly,
+          exactPhrase: state.exactPhrase,
+          includeRev: state.includeRev,
+          siteDomain: activeDomain,
+        });
+        engines.push({
+          id: 'official',
+          name: 'Official Manufacturer Site',
+          badge: activeDomain,
+          badgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300',
+          icon: 'shield-check',
+          description: `Searches directly inside ${activeDomain} for authentic vendor PDFs.`,
+          url: `https://www.google.com/search?q=${encodeURIComponent(officialQuery)}`,
+          queryNote: officialQuery,
+        });
+      }
+
+      // 3. AllDatasheet
+      const allDsQuery = kw || combinedPlain;
+      engines.push({
+        id: 'alldatasheet',
+        name: 'AllDatasheet',
+        badge: 'Database',
+        badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
+        icon: 'database',
+        description: 'Direct part-number lookup on the AllDatasheet component archive.',
+        url: `https://www.alldatasheet.com/view.jsp?Searchword=${encodeURIComponent(allDsQuery)}`,
+        queryNote: `Searchword=${allDsQuery || '—'}`,
+      });
+
+      // 4. DuckDuckGo
+      engines.push({
+        id: 'ddg',
+        name: 'DuckDuckGo',
+        badge: 'Privacy',
+        badgeClass: 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300',
+        icon: 'compass',
+        description: 'Alternative search index using the same PDF and phrase operators.',
+        url: `https://duckduckgo.com/?q=${encodeURIComponent(googleGeneralQuery)}`,
+        queryNote: googleGeneralQuery,
+      });
+
+      // 5. DigiKey (via targeted site search)
+      const digiQuery = buildQuery({
+        mfg, kw, docTypeTerm: state.docType === 'any' ? '' : 'datasheet',
+        pdfOnly: false,
+        exactPhrase: state.exactPhrase,
+        includeRev: false,
+        siteDomain: 'digikey.com',
+      });
+      engines.push({
+        id: 'digikey',
+        name: 'DigiKey Datasheets',
+        badge: 'Distributor',
+        badgeClass: 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300',
+        icon: 'package',
+        description: 'Finds distributor product listings with attached vendor datasheets.',
+        url: `https://www.google.com/search?q=${encodeURIComponent(digiQuery)}`,
+        queryNote: digiQuery,
+      });
+
+      // 6. Mouser (via targeted site search)
+      const mouserQuery = buildQuery({
+        mfg, kw, docTypeTerm: state.docType === 'any' ? '' : 'datasheet',
+        pdfOnly: false,
+        exactPhrase: state.exactPhrase,
+        includeRev: false,
+        siteDomain: 'mouser.com',
+      });
+      engines.push({
+        id: 'mouser',
+        name: 'Mouser Electronics',
+        badge: 'Distributor',
+        badgeClass: 'bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300',
+        icon: 'layers',
+        description: 'Locates Mouser part pages and downloadable technical documentation.',
+        url: `https://www.google.com/search?q=${encodeURIComponent(mouserQuery)}`,
+        queryNote: mouserQuery,
+      });
+
+      // 7. Octopart
+      const octoQuery = buildQuery({
+        mfg, kw, docTypeTerm: '',
+        pdfOnly: false,
+        exactPhrase: state.exactPhrase,
+        includeRev: false,
+        siteDomain: 'octopart.com',
+      });
+      engines.push({
+        id: 'octopart',
+        name: 'Octopart',
+        badge: 'Aggregator',
+        badgeClass: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300',
+        icon: 'layout-grid',
+        description: 'Aggregated specs, lifecycle status, and compliance documents.',
+        url: `https://www.google.com/search?q=${encodeURIComponent(octoQuery)}`,
+        queryNote: octoQuery,
+      });
+
+      // 8. Bing
+      engines.push({
+        id: 'bing',
+        name: 'Bing Search',
+        badge: 'Web',
+        badgeClass: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/50 dark:text-cyan-300',
+        icon: 'globe',
+        description: 'Secondary web index helpful for older industrial manuals and PDFs.',
+        url: `https://www.bing.com/search?q=${encodeURIComponent(googleGeneralQuery)}`,
+        queryNote: googleGeneralQuery,
+      });
+
+      // 9. Internet Archive
+      const archiveQuery = [mfg, kw, 'datasheet'].filter(Boolean).join(' ');
+      engines.push({
+        id: 'archive',
+        name: 'Internet Archive',
+        badge: 'Legacy',
+        badgeClass: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+        icon: 'archive',
+        description: 'Great for obsolete, vintage, or discontinued hardware datasheets.',
+        url: `https://archive.org/search?query=${encodeURIComponent(archiveQuery)}`,
+        queryNote: archiveQuery,
+      });
+
+      // 10. GitHub (docs/PDFs/references)
+      const ghQuery = [mfg, kw, 'datasheet'].filter(Boolean).join(' ');
+      engines.push({
+        id: 'github',
+        name: 'GitHub Docs & Repos',
+        badge: 'Community',
+        badgeClass: 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300',
+        icon: 'code-2',
+        description: 'Mirrored datasheets, pinout markdown notes, and reference libraries.',
+        url: `https://github.com/search?q=${encodeURIComponent(ghQuery)}`,
+        queryNote: ghQuery,
+      });
+
+      return { engines, googleGeneralQuery };
+    }
+
+    function copyText(text, label = 'Copied to clipboard') {
+      if (!text) {
+        showToast('Nothing to copy yet', 'info');
+        return;
+      }
+      const fallbackCopy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(label, 'success');
+        } catch (err) {
+          showToast('Could not copy automatically', 'error');
+        }
+        document.body.removeChild(ta);
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(label, 'success')).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 border-slate-700 dark:border-slate-300',
+        error: 'bg-red-600 text-white border-red-700',
+        info: 'bg-blue-600 text-white border-blue-700',
+      };
+      el.className = `toast-enter pointer-events-auto px-3.5 py-2.5 rounded-xl shadow-lg border text-xs font-medium flex items-center gap-2 ${styles[type] || styles.success}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2400);
+    }
+
+    function recordHistory(mfg, kw, docType) {
+      const cleanMfg = (mfg || '').trim();
+      const cleanKw = (kw || '').trim();
+      if (!cleanMfg && !cleanKw) return;
+
+      const key = `${cleanMfg.toLowerCase()}|${cleanKw.toLowerCase()}|${docType}`;
+      state.history = state.history.filter(item => item.key !== key);
+      state.history.unshift({
+        id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        key,
+        mfg: cleanMfg,
+        kw: cleanKw,
+        docType,
+        timestamp: new Date().toISOString(),
+      });
+      if (state.history.length > 30) state.history = state.history.slice(0, 30);
+      savePersisted();
+      renderSavedTab();
+    }
+
+    // --- Rendering ---
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', state.theme === 'dark');
+    }
+
+    function renderTabs() {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = active
+          ? 'tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 flex items-center gap-1.5 whitespace-nowrap transition-colors'
+          : 'tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 whitespace-nowrap transition-colors';
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${state.activeTab}`);
+      });
+      document.getElementById('savedBadge').textContent = String(state.bookmarks.length);
+    }
+
+    function renderDocTypePills() {
+      const container = document.getElementById('docTypePills');
+      container.innerHTML = DOC_TYPES.map(dt => {
+        const active = state.docType === dt.id;
+        return `<button type="button" data-doctype="${dt.id}" class="px-2.5 py-1 rounded-full text-xs font-medium transition-colors border ${
+          active
+            ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+            : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500'
+        }">${escapeHtml(dt.label)}</button>`;
+      }).join('');
+
+      container.querySelectorAll('button[data-doctype]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.docType = btn.dataset.doctype;
+          renderDocTypePills();
+          renderSearchResults();
+        });
+      });
+    }
+
+    function renderPresets() {
+      const container = document.getElementById('presetChips');
+      container.innerHTML = PRESETS.map((p, idx) =>
+        `<button type="button" data-preset="${idx}" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-slate-700 dark:text-slate-300 hover:text-blue-700 dark:hover:text-blue-300 text-xs font-medium transition-colors">
+          ${escapeHtml(p.mfg.split(' ')[0])} · <span class="mono">${escapeHtml(p.kw)}</span>
+        </button>`
+      ).join('');
+
+      container.querySelectorAll('button[data-preset]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[Number(btn.dataset.preset)];
+          if (!p) return;
+          state.manufacturer = p.mfg;
+          state.keyword = p.kw;
+          state.customDomain = '';
+          document.getElementById('manufacturerInput').value = p.mfg;
+          document.getElementById('keywordInput').value = p.kw;
+          document.getElementById('customDomainInput').value = '';
+          renderSearchResults();
+          recordHistory(p.mfg, p.kw, state.docType);
+        });
+      });
+    }
+
+    function renderSearchResults() {
+      const domainMatch = detectManufacturerDomain(state.manufacturer);
+      const custom = cleanDomain(state.customDomain);
+      const hint = document.getElementById('detectedDomainHint');
+
+      if (custom) {
+        hint.innerHTML = `Using custom domain: <span class="mono text-emerald-600 dark:text-emerald-400 font-medium">${escapeHtml(custom)}</span>`;
+      } else if (domainMatch) {
+        hint.innerHTML = `Official site detected: <span class="mono text-emerald-600 dark:text-emerald-400 font-medium">${escapeHtml(domainMatch.domain)}</span>`;
+      } else if (state.manufacturer.trim()) {
+        hint.textContent = 'No preset domain mapped — searching by manufacturer name.';
+      } else {
+        hint.textContent = '';
+      }
+
+      const { engines, googleGeneralQuery } = buildEngines();
+      const hasInput = Boolean(state.manufacturer.trim() || state.keyword.trim());
+
+      document.getElementById('queryPreview').textContent = hasInput
+        ? googleGeneralQuery
+        : '(Enter a manufacturer or search word above to build your query)';
+
+      const primaryLink = document.getElementById('primaryLaunchLink');
+      primaryLink.href = hasInput ? engines[0].url : '#';
+      primaryLink.classList.toggle('opacity-50', !hasInput);
+      primaryLink.classList.toggle('pointer-events-none', !hasInput);
+
+      const targetLabel = document.getElementById('activeTargetLabel');
+      targetLabel.textContent = hasInput
+        ? `— ${[state.manufacturer.trim(), state.keyword.trim()].filter(Boolean).join(' · ')}`
+        : '';
+
+      const grid = document.getElementById('engineGrid');
+      grid.innerHTML = engines.map(eng => `
+        <div class="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 p-4 flex flex-col justify-between gap-3 transition-all shadow-sm hover:shadow">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0">
+                  <i data-lucide="${eng.icon}" class="w-4 h-4"></i>
+                </div>
+                <h4 class="text-sm font-semibold text-slate-900 dark:text-white truncate">${escapeHtml(eng.name)}</h4>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${eng.badgeClass}">${escapeHtml(eng.badge)}</span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${escapeHtml(eng.description)}</p>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <a
+              href="${hasInput ? eng.url : '#'}"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-engine-launch="${eng.id}"
+              class="inline-flex items-center gap-1.5 text-xs font-semibold ${hasInput ? 'text-blue-600 dark:text-blue-400 hover:underline' : 'text-slate-400 pointer-events-none'}"
+            >
+              Open search
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+            </a>
+            <button
+              type="button"
+              data-copy-url="${escapeHtml(eng.url)}"
+              class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ${hasInput ? '' : 'opacity-40 pointer-events-none'}"
+              title="Copy link"
+            >
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('button[data-copy-url]').forEach(btn => {
+        btn.addEventListener('click', () => copyText(btn.dataset.copyUrl, 'Search URL copied'));
+      });
+
+      grid.querySelectorAll('a[data-engine-launch]').forEach(a => {
+        a.addEventListener('click', () => {
+          if (hasInput) recordHistory(state.manufacturer, state.keyword, state.docType);
+        });
+      });
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function parseBatchLines() {
+      const raw = document.getElementById('batchInput').value || '';
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      return lines.map(line => {
+        let mfg = '';
+        let kw = line;
+        if (line.includes(',')) {
+          const parts = line.split(',');
+          mfg = parts[0].trim();
+          kw = parts.slice(1).join(',').trim();
+        } else if (line.includes('|')) {
+          const parts = line.split('|');
+          mfg = parts[0].trim();
+          kw = parts.slice(1).join('|').trim();
+        } else if (line.includes('\t')) {
+          const parts = line.split('\t');
+          mfg = parts[0].trim();
+          kw = parts.slice(1).join(' ').trim();
+        }
+        return { mfg, kw };
+      }).filter(item => item.kw || item.mfg);
+    }
+
+    function renderBatchTable() {
+      const items = parseBatchLines();
+      document.getElementById('batchCountLabel').textContent = `${items.length} device${items.length === 1 ? '' : 's'} detected`;
+      const tbody = document.getElementById('batchTableBody');
+
+      if (items.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-10 text-center text-xs text-slate-400">Paste devices above or click "Load Sample BOM" to generate datasheet links.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map((item, i) => {
+        const domainObj = detectManufacturerDomain(item.mfg);
+        const qPdf = buildQuery({
+          mfg: item.mfg, kw: item.kw, docTypeTerm: 'datasheet',
+          pdfOnly: true, exactPhrase: true, includeRev: false, siteDomain: ''
+        });
+        const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(qPdf)}`;
+        const allDsUrl = `https://www.alldatasheet.com/view.jsp?Searchword=${encodeURIComponent(item.kw || item.mfg)}`;
+        const officialUrl = domainObj
+          ? `https://www.google.com/search?q=${encodeURIComponent(buildQuery({ mfg: '', kw: item.kw, docTypeTerm: 'datasheet', pdfOnly: true, exactPhrase: true, includeRev: false, siteDomain: domainObj.domain }))}`
+          : '';
+
+        return `
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+            <td class="py-3 px-4 text-xs text-slate-400 mono">${i + 1}</td>
+            <td class="py-3 px-4 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">${escapeHtml(item.mfg || '—')}</td>
+            <td class="py-3 px-4 text-xs sm:text-sm mono font-medium text-slate-900 dark:text-white">${escapeHtml(item.kw || '—')}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+              <a href="${googleUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-medium hover:bg-blue-100 dark:hover:bg-blue-900/70 transition-colors">
+                Google PDF
+              </a>
+              ${officialUrl ? `<a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-medium hover:bg-emerald-100 dark:hover:bg-emerald-900/70 transition-colors">
+                Official
+              </a>` : ''}
+              <a href="${allDsUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/70 transition-colors">
+                AllDatasheet
+              </a>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderSavedTab() {
+      document.getElementById('savedBadge').textContent = String(state.bookmarks.length);
+
+      const bmContainer = document.getElementById('bookmarksList');
+      if (state.bookmarks.length === 0) {
+        bmContainer.innerHTML = `<div class="py-8 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs sm:text-sm text-slate-500 dark:text-slate-400">No saved datasheets yet. Click <strong>Save Search</strong> on the Search tab to bookmark a device.</div>`;
+      } else {
+        bmContainer.innerHTML = state.bookmarks.map(bm => {
+          const dtLabel = (DOC_TYPES.find(d => d.id === bm.docType) || {}).label || 'Datasheet';
+          return `
+            <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(bm.mfg || 'Any manufacturer')}</span>
+                  <span class="text-slate-300 dark:text-slate-600">·</span>
+                  <span class="mono text-sm font-medium text-blue-600 dark:text-blue-400">${escapeHtml(bm.kw || '—')}</span>
+                  <span class="px-2 py-0.5 text-[10px] rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">${escapeHtml(dtLabel)}</span>
+                </div>
+                ${bm.note ? `<p class="text-xs text-slate-600 dark:text-slate-400">${escapeHtml(bm.note)}</p>` : ''}
+                ${bm.pdfUrl ? `<a href="${escapeHtml(bm.pdfUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 hover:underline mono break-all">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0"></i>${escapeHtml(bm.pdfUrl)}
+                </a>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-bm-run="${bm.id}" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition-colors">Search</button>
+                <button type="button" data-bm-edit="${bm.id}" class="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" title="Edit note or PDF URL">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-bm-del="${bm.id}" class="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-500 hover:text-red-600 hover:border-red-300 dark:hover:text-red-400" title="Remove bookmark">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        bmContainer.querySelectorAll('button[data-bm-run]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const bm = state.bookmarks.find(x => x.id === btn.dataset.bmRun);
+            if (!bm) return;
+            loadSearchIntoForm(bm.mfg, bm.kw, bm.docType);
+          });
+        });
+
+        bmContainer.querySelectorAll('button[data-bm-edit]').forEach(btn => {
+          btn.addEventListener('click', () => openBookmarkModal(btn.dataset.bmEdit));
+        });
+
+        bmContainer.querySelectorAll('button[data-bm-del]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.bookmarks = state.bookmarks.filter(x => x.id !== btn.dataset.bmDel);
+            savePersisted();
+            renderSavedTab();
+            showToast('Bookmark removed', 'info');
+          });
+        });
+      }
+
+      const histContainer = document.getElementById('historyList');
+      if (state.history.length === 0) {
+        histContainer.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">No recent searches yet.</p>`;
+      } else {
+        histContainer.innerHTML = state.history.map(item => `
+          <div class="flex items-center justify-between gap-3 py-2 px-3 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
+            <div class="min-w-0 flex items-center gap-2 text-xs sm:text-sm">
+              <span class="font-medium text-slate-700 dark:text-slate-300 truncate">${escapeHtml(item.mfg || 'Any')}</span>
+              <span class="text-slate-300 dark:text-slate-600">·</span>
+              <span class="mono text-slate-900 dark:text-white truncate">${escapeHtml(item.kw || '—')}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-hist-run="${item.id}" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">Re-run</button>
+              <button type="button" data-hist-save="${item.id}" class="text-slate-400 hover:text-amber-500 transition-colors" title="Bookmark">
+                <i data-lucide="star" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        histContainer.querySelectorAll('button[data-hist-run]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const h = state.history.find(x => x.id === btn.dataset.histRun);
+            if (h) loadSearchIntoForm(h.mfg, h.kw, h.docType);
+          });
+        });
+
+        histContainer.querySelectorAll('button[data-hist-save]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const h = state.history.find(x => x.id === btn.dataset.histSave);
+            if (h) addBookmark(h.mfg, h.kw, h.docType);
+          });
+        });
+      }
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function loadSearchIntoForm(mfg, kw, docType) {
+      state.manufacturer = mfg || '';
+      state.keyword = kw || '';
+      if (docType) state.docType = docType;
+      state.activeTab = 'search';
+      document.getElementById('manufacturerInput').value = state.manufacturer;
+      document.getElementById('keywordInput').value = state.keyword;
+      renderTabs();
+      renderDocTypePills();
+      renderSearchResults();
+    }
+
+    function addBookmark(mfg, kw, docType) {
+      const cleanMfg = (mfg || '').trim();
+      const cleanKw = (kw || '').trim();
+      if (!cleanMfg && !cleanKw) {
+        showToast('Enter a manufacturer or part number first', 'info');
+        return;
+      }
+      const exists = state.bookmarks.some(
+        b => b.mfg.toLowerCase() === cleanMfg.toLowerCase() &&
+             b.kw.toLowerCase() === cleanKw.toLowerCase() &&
+             b.docType === docType
+      );
+      if (exists) {
+        showToast('This device is already saved', 'info');
+        return;
+      }
+      state.bookmarks.unshift({
+        id: 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        mfg: cleanMfg,
+        kw: cleanKw,
+        docType,
+        pdfUrl: '',
+        note: '',
+        createdAt: new Date().toISOString(),
+      });
+      savePersisted();
+      renderSavedTab();
+      showToast('Saved to bookmarks', 'success');
+    }
+
+    function openBookmarkModal(id) {
+      const bm = state.bookmarks.find(x => x.id === id);
+      if (!bm) return;
+      state.editingBookmarkId = id;
+      document.getElementById('modalDeviceTitle').textContent = [bm.mfg, bm.kw].filter(Boolean).join(' · ');
+      document.getElementById('modalPdfUrl').value = bm.pdfUrl || '';
+      document.getElementById('modalNote').value = bm.note || '';
+      const modal = document.getElementById('bookmarkModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBookmarkModal() {
+      state.editingBookmarkId = null;
+      const modal = document.getElementById('bookmarkModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // --- Event Wiring ---
+    function init() {
+      loadPersisted();
+      applyTheme();
+
+      // Populate manufacturer datalist
+      const dl = document.getElementById('manufacturerList');
+      dl.innerHTML = MANUFACTURERS.map(m => `<option value="${escapeHtml(m.name)}"></option>`).join('');
+
+      // Hydrate inputs
+      document.getElementById('manufacturerInput').value = state.manufacturer;
+      document.getElementById('keywordInput').value = state.keyword;
+      document.getElementById('optPdfOnly').checked = state.pdfOnly;
+      document.getElementById('optExactPhrase').checked = state.exactPhrase;
+      document.getElementById('optIncludeRev').checked = state.includeRev;
+
+      // Tab buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          renderTabs();
+          if (state.activeTab === 'batch') renderBatchTable();
+          if (state.activeTab === 'saved') renderSavedTab();
+        });
+      });
+
+      // Theme toggle
+      document.getElementById('themeToggle').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        savePersisted();
+      });
+
+      // Inputs live update
+      document.getElementById('manufacturerInput').addEventListener('input', e => {
+        state.manufacturer = e.target.value;
+        renderSearchResults();
+      });
+      document.getElementById('keywordInput').addEventListener('input', e => {
+        state.keyword = e.target.value;
+        renderSearchResults();
+      });
+      document.getElementById('customDomainInput').addEventListener('input', e => {
+        state.customDomain = e.target.value;
+        renderSearchResults();
+      });
+
+      document.getElementById('toggleCustomDomain').addEventListener('click', () => {
+        document.getElementById('customDomainRow').classList.toggle('hidden');
+      });
+
+      document.getElementById('optPdfOnly').addEventListener('change', e => {
+        state.pdfOnly = e.target.checked;
+        renderSearchResults();
+      });
+      document.getElementById('optExactPhrase').addEventListener('change', e => {
+        state.exactPhrase = e.target.checked;
+        renderSearchResults();
+      });
+      document.getElementById('optIncludeRev').addEventListener('change', e => {
+        state.includeRev = e.target.checked;
+        renderSearchResults();
+      });
+
+      // Form submit launches primary Google PDF search
+      document.getElementById('searchForm').addEventListener('submit', e => {
+        e.preventDefault();
+        if (!state.manufacturer.trim() && !state.keyword.trim()) {
+          showToast('Please enter a manufacturer or search word', 'info');
+          document.getElementById('keywordInput').focus();
+          return;
+        }
+        const { engines } = buildEngines();
+        recordHistory(state.manufacturer, state.keyword, state.docType);
+        window.open(engines[0].url, '_blank', 'noopener,noreferrer');
+      });
+
+      // Reset form
+      document.getElementById('clearFormBtn').addEventListener('click', () => {
+        state.manufacturer = '';
+        state.keyword = '';
+        state.customDomain = '';
+        state.docType = 'datasheet';
+        state.pdfOnly = true;
+        state.exactPhrase = true;
+        state.includeRev = false;
+        document.getElementById('manufacturerInput').value = '';
+        document.getElementById('keywordInput').value = '';
+        document.getElementById('customDomainInput').value = '';
+        document.getElementById('optPdfOnly').checked = true;
+        document.getElementById('optExactPhrase').checked = true;
+        document.getElementById('optIncludeRev').checked = false;
+        renderDocTypePills();
+        renderSearchResults();
+        document.getElementById('manufacturerInput').focus();
+      });
+
+      // Action bar buttons
+      document.getElementById('copyQueryBtn').addEventListener('click', () => {
+        const { googleGeneralQuery } = buildEngines();
+        copyText(googleGeneralQuery, 'Search query copied');
+      });
+
+      document.getElementById('bookmarkCurrentBtn').addEventListener('click', () => {
+        addBookmark(state.manufacturer, state.keyword, state.docType);
+      });
+
+      document.getElementById('copyAllLinksBtn').addEventListener('click', () => {
+        const { engines } = buildEngines();
+        const text = engines.map(e => `${e.name}: ${e.url}`).join('\n');
+        copyText(text, 'All search links copied');
+      });
+
+      document.getElementById('primaryLaunchLink').addEventListener('click', () => {
+        if (state.manufacturer.trim() || state.keyword.trim()) {
+          recordHistory(state.manufacturer, state.keyword, state.docType);
+        }
+      });
+
+      // Batch tab
+      document.getElementById('batchInput').addEventListener('input', renderBatchTable);
+      document.getElementById('loadSampleBomBtn').addEventListener('click', () => {
+        document.getElementById('batchInput').value = [
+          'Texas Instruments, LM358',
+          'STMicroelectronics, STM32F407VG',
+          'Espressif Systems, ESP32-WROOM-32',
+          'Microchip Technology, ATmega328P',
+          'Bosch Sensortec, BME280',
+          'onsemi, 2N2222A',
+        ].join('\n');
+        renderBatchTable();
+      });
+      document.getElementById('clearBatchBtn').addEventListener('click', () => {
+        document.getElementById('batchInput').value = '';
+        renderBatchTable();
+      });
+      document.getElementById('exportBomCsvBtn').addEventListener('click', () => {
+        const items = parseBatchLines();
+        if (items.length === 0) {
+          showToast('No devices to export', 'info');
+          return;
+        }
+        const rows = [['Manufacturer', 'Part / Search Word', 'Google PDF URL', 'AllDatasheet URL']];
+        items.forEach(item => {
+          const qPdf = buildQuery({ mfg: item.mfg, kw: item.kw, docTypeTerm: 'datasheet', pdfOnly: true, exactPhrase: true, includeRev: false, siteDomain: '' });
+          rows.push([
+            item.mfg,
+            item.kw,
+            `https://www.google.com/search?q=${encodeURIComponent(qPdf)}`,
+            `https://www.alldatasheet.com/view.jsp?Searchword=${encodeURIComponent(item.kw || item.mfg)}`,
+          ]);
+        });
+        const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        downloadFile('datasheet_bom_links.csv', csv, 'text/csv;charset=utf-8;');
+        showToast('Exported CSV file', 'success');
+      });
+
+      // Saved tab actions
+      document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+        state.history = [];
+        savePersisted();
+        renderSavedTab();
+        showToast('History cleared', 'info');
+      });
+
+      document.getElementById('exportBookmarksJsonBtn').addEventListener('click', () => {
+        if (state.bookmarks.length === 0) {
+          showToast('No bookmarks to export', 'info');
+          return;
+        }
+        downloadFile('saved_datasheets.json', JSON.stringify(state.bookmarks, null, 2), 'application/json');
+        showToast('Exported JSON file', 'success');
+      });
+
+      document.getElementById('exportBookmarksCsvBtn').addEventListener('click', () => {
+        if (state.bookmarks.length === 0) {
+          showToast('No bookmarks to export', 'info');
+          return;
+        }
+        const rows = [['Manufacturer', 'Part / Search Word', 'Doc Type', 'PDF URL', 'Note']];
+        state.bookmarks.forEach(b => rows.push([b.mfg, b.kw, b.docType, b.pdfUrl || '', b.note || '']));
+        const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        downloadFile('saved_datasheets.csv', csv, 'text/csv;charset=utf-8;');
+        showToast('Exported CSV file', 'success');
+      });
+
+      // Modal events
+      document.getElementById('closeModalBtn').addEventListener('click', closeBookmarkModal);
+      document.getElementById('cancelModalBtn').addEventListener('click', closeBookmarkModal);
+      document.getElementById('bookmarkModal').addEventListener('click', e => {
+        if (e.target.id === 'bookmarkModal') closeBookmarkModal();
+      });
+      document.getElementById('saveModalBtn').addEventListener('click', () => {
+        const bm = state.bookmarks.find(x => x.id === state.editingBookmarkId);
+        if (bm) {
+          bm.pdfUrl = document.getElementById('modalPdfUrl').value.trim();
+          bm.note = document.getElementById('modalNote').value.trim();
+          savePersisted();
+          renderSavedTab();
+          showToast('Bookmark updated', 'success');
+        }
+        closeBookmarkModal();
+      });
+
+      // Initial render
+      renderTabs();
+      renderDocTypePills();
+      renderPresets();
+      renderSearchResults();
+      renderBatchTable();
+      renderSavedTab();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
